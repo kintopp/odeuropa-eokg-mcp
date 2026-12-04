@@ -11,11 +11,17 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createServer } from './server.js';
 import {
   SERVER_NAME, SERVER_VERSION, HTTP_PORT, HTTP_MAX_BODY_BYTES, HTTP_RESPONSE_TIMEOUT_MS,
-  HTTP_MAX_INFLIGHT, MCP_ALLOWED_ORIGINS, MCP_ALLOWED_HOSTS,
+  HTTP_MAX_INFLIGHT, MCP_ALLOWED_ORIGINS, MCP_ALLOWED_HOSTS, GLAMA_CLAIM,
 } from './config.js';
 import { parseMcpAllowedOrigins, isAllowedOrigin, isAllowedHost } from './lib/origin.js';
 
 const log = (...args) => console.error('[odeuropa-eokg-mcp]', ...args);
+
+// The token is public by design, but anything else in it would be served verbatim.
+if (GLAMA_CLAIM !== undefined && !/^[A-Za-z0-9_-]{1,200}$/.test(GLAMA_CLAIM)) {
+  log('FATAL: GLAMA_CLAIM is not a Glama claim token (letters, digits, "_" and "-" only).');
+  process.exit(1);
+}
 
 const allowedOrigins = parseMcpAllowedOrigins(MCP_ALLOWED_ORIGINS);
 // Host check only when the operator configured a host; it fails open, Origin never does.
@@ -155,6 +161,9 @@ const server = createHttpServer((req, res) => {
       commit: process.env.RAILWAY_GIT_COMMIT_SHA ?? 'unknown',
       node: process.version,
     });
+  } else if (GLAMA_CLAIM && pathname === '/.well-known/glama.json' && req.method === 'GET') {
+    // No Host check, like /health: Glama fetches it by the public host.
+    sendJson(res, 200, { $schema: 'https://glama.ai/mcp/schemas/connector.json', claim: GLAMA_CLAIM });
   } else {
     sendJson(res, 404, { error: 'Not found' });
   }

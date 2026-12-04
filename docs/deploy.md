@@ -24,6 +24,7 @@ All variables are optional.
 | `MCP_ALLOWED_HOSTS` | unset | Comma-separated hostnames the `Host` header must match (a port is ignored). `RAILWAY_PUBLIC_DOMAIN` and localhost are added. With neither set, the Host check is skipped. |
 | `EOKG_HTTP_RESPONSE_TIMEOUT_MS` | `120000` | Wall-clock limit per request to `/mcp`. Sends 504, or ends a stream already started. |
 | `EOKG_HTTP_MAX_INFLIGHT` | `16` | Concurrent requests to `/mcp`. More get 503 with `Retry-After: 5`. |
+| `GLAMA_CLAIM` | unset | Glama's connector claim token. When set, `GET /.well-known/glama.json` serves it as the domain ownership proof; otherwise that path is 404. A value with characters other than letters, digits, `_` and `-` stops the server at startup. Keep it set after the claim: Glama re-checks daily. |
 | `EOKG_LOG` | off | `1` writes one JSON line per tool call to stderr. |
 | `EOKG_LOG_INPUT` | off | `1` adds the tool arguments to that line. Off by default on HTTP because search text is user content. |
 

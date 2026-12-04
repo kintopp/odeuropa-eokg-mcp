@@ -176,3 +176,5 @@ export const HTTP_RESPONSE_TIMEOUT_MS = posIntEnv('EOKG_HTTP_RESPONSE_TIMEOUT_MS
 export const HTTP_MAX_INFLIGHT = posIntEnv('EOKG_HTTP_MAX_INFLIGHT', 16, { min: 1, max: 10000 });
 export const MCP_ALLOWED_ORIGINS = process.env.MCP_ALLOWED_ORIGINS;
 export const MCP_ALLOWED_HOSTS = process.env.MCP_ALLOWED_HOSTS;
+// Glama's connector claim token, served at /.well-known/glama.json as the domain ownership proof.
+export const GLAMA_CLAIM = process.env.GLAMA_CLAIM?.trim() || undefined;

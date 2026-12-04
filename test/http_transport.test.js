@@ -210,6 +210,24 @@ test('/health has status, server, version, commit and node', async () => {
   });
 });
 
+test('/.well-known/glama.json serves the Glama claim only when GLAMA_CLAIM is set', async () => {
+  const path = '/.well-known/glama.json';
+  await withServer({}, async (server) => {
+    assert.equal((await fetch(`${server.url}${path}`)).status, 404);
+  });
+  await withServer({ GLAMA_CLAIM: ' glama_claim_abc-123 ', MCP_ALLOWED_HOSTS: 'mcp.example.org' }, async (server) => {
+    const res = await fetch(`${server.url}${path}`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /^application\/json/);
+    assert.deepEqual(await res.json(), { $schema: 'https://glama.ai/mcp/schemas/connector.json', claim: 'glama_claim_abc-123' });
+    assert.equal((await fetch(`${server.url}${path}`, { method: 'POST' })).status, 404);
+  });
+});
+
+test('a malformed GLAMA_CLAIM stops the server at startup', async () => {
+  await assert.rejects(boot({ GLAMA_CLAIM: 'glama_claim_x"}' }), /exited early[\s\S]*GLAMA_CLAIM is not a Glama claim token/);
+});
+
 test('unknown paths are 404', async () => {
   await withServer({}, async (server) => {
     assert.equal((await fetch(`${server.url}/nope`)).status, 404);
