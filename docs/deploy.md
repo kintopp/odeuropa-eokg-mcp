@@ -2,7 +2,7 @@
 
 `src/http.js` serves the same tools over stateless Streamable HTTP, so web and mobile clients (claude.ai custom connectors) can use the EOKG without a local install. `src/index.js` stays the stdio entry. The server holds no credentials: the EOKG endpoint is public and read-only.
 
-The endpoint is `POST /mcp`. `GET /health` returns `{ status, server, version, commit, node }`. `GET` and `DELETE` on `/mcp` answer 405, because there are no sessions.
+The endpoint is `POST /mcp`. `GET /health` returns `{ status, server, version, commit, node }`. `GET` and `DELETE` on `/mcp` answer 405, because there are no sessions; a browser `GET` (one that accepts `text/html`) gets a static page pointing to the install instructions instead.
 
 ## Run locally
 

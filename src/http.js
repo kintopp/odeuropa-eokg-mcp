@@ -31,6 +31,29 @@ const configuredHosts = [
 ].filter(Boolean);
 const allowedHosts = configuredHosts.length ? [...configuredHosts, 'localhost', '127.0.0.1', '[::1]'] : [];
 
+// Static on purpose: nothing from the request may reach the page.
+const LANDING_PAGE_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odeuropa EOKG MCP server</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.55; color: #222; }
+  a { color: #1a5fb4; }
+</style>
+</head>
+<body>
+<h2>Odeuropa EOKG MCP server</h2>
+<p>The <a href="https://github.com/kintopp/odeuropa-eokg-mcp">Odeuropa EOKG MCP server</a> lets you search and explore the <a href="https://doi.org/10.5281/zenodo.10709702">European Olfactory Knowledge Graph</a>, about 2.4 million smell references from European texts and images, with the help of an AI assistant.</p>
+<p>Important: This web address is not meant to be opened in a web browser. Please follow <a href="https://github.com/kintopp/odeuropa-eokg-mcp#installation">our instructions</a> to set up the Odeuropa EOKG MCP server correctly.</p>
+<p>The knowledge graph and the <a href="https://explorer.odeuropa.eu">Smell Explorer</a> are the work of the <a href="https://odeuropa.eu">Odeuropa</a> project. This MCP server is an independent research project not run or endorsed by Odeuropa.</p>
+<p>If you still have difficulties using the Odeuropa EOKG MCP server, please don't hesitate to <a href="mailto:rise@unibas.ch">contact</a> the <a href="https://rise.unibas.ch/en/">Research and Infrastructure Support</a> (RISE) group at the University of Basel for assistance.</p>
+</body>
+</html>
+`;
+const LANDING_PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
+
 const handler = createMcpHandler(() => createServer(), {
   maxRequestBodySize: HTTP_MAX_BODY_BYTES,
   onerror: (err) => log('transport error:', err),
@@ -130,7 +153,19 @@ async function handleMcp(req, res) {
   }
   if (origin !== undefined && origin !== 'null') {
     res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
+    res.appendHeader('Vary', 'Origin');
+  }
+  // One URL answers HTML or 405 by Accept, so no cache may hand one to the other.
+  res.appendHeader('Vary', 'Accept');
+  // MCP clients never accept text/html; a browser navigation gets a static page.
+  if (req.method === 'GET' && /\btext\/html\b/i.test(req.headers.accept ?? '')) {
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Length': Buffer.byteLength(LANDING_PAGE_HTML),
+      'Content-Security-Policy': LANDING_PAGE_CSP,
+    });
+    res.end(LANDING_PAGE_HTML);
+    return;
   }
   if (req.method === 'OPTIONS') return handlePreflight(req, res);
   if (['POST', 'GET', 'DELETE'].includes(req.method)) return handleTransport(req, res);

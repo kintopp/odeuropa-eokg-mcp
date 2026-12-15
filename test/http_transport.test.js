@@ -145,6 +145,31 @@ test('GET /mcp is 405 and carries X-Accel-Buffering', async () => {
   });
 });
 
+test('a browser GET /mcp gets the static landing page; other GETs stay 405, and both vary on Accept', async () => {
+  await withServer({}, async (server) => {
+    const page = await fetch(server.mcp, { headers: { accept: 'text/html,application/xhtml+xml' } });
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get('content-type'), /^text\/html/);
+    const html = await page.text();
+    assert.ok(html.includes('not meant to be opened in a web browser'), 'the page says what the URL is for');
+    assert.ok(html.includes('https://github.com/kintopp/odeuropa-eokg-mcp#installation'), 'it links the install guide');
+    assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'none'/);
+    assert.match(page.headers.get('vary') ?? '', /\bAccept\b/);
+
+    const plain = await fetch(server.mcp, { headers: { accept: 'application/json, text/event-stream' } });
+    assert.equal(plain.status, 405);
+    assert.match(plain.headers.get('vary') ?? '', /\bAccept\b/, 'the 405 varies on Accept');
+
+    const withOrigin = await fetch(server.mcp, { headers: { accept: 'text/html', origin: 'https://claude.ai' } });
+    assert.equal(withOrigin.status, 200);
+    const vary = withOrigin.headers.get('vary') ?? '';
+    assert.ok(/\bOrigin\b/.test(vary) && /\bAccept\b/.test(vary), `Vary keeps both: ${vary}`);
+
+    assert.notEqual((await fetch(server.mcp, { method: 'POST', headers: { accept: 'text/html' } })).status, 200,
+      'only GET gets the page');
+  });
+});
+
 test('POST /mcp responses carry X-Accel-Buffering: no', async () => {
   await withServer({}, async (server) => {
     const res = await modernList(server);
