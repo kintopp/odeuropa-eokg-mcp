@@ -48,7 +48,7 @@ const LANDING_PAGE_HTML = `<!DOCTYPE html>
 <h2>Odeuropa EOKG MCP server</h2>
 <p>The <a href="https://github.com/kintopp/odeuropa-eokg-mcp">Odeuropa EOKG MCP server</a> lets you search and explore the <a href="https://doi.org/10.5281/zenodo.10709702">European Olfactory Knowledge Graph</a>, about 2.4 million smell references from European texts and images, with the help of an AI assistant.</p>
 <p>Important: This web address is not meant to be opened in a web browser. Please follow <a href="https://github.com/kintopp/odeuropa-eokg-mcp#installation">our instructions</a> to set up the Odeuropa EOKG MCP server correctly.</p>
-<p>The knowledge graph and the <a href="https://explorer.odeuropa.eu">Smell Explorer</a> are the work of the <a href="https://odeuropa.eu">Odeuropa</a> project. This MCP server is an independent research project not run or endorsed by Odeuropa.</p>
+<p>The knowledge graph and the <a href="https://explorer.odeuropa.eu">Smell Explorer</a> are the work of the <a href="https://odeuropa.eu">Odeuropa</a> project.</p>
 <p>If you still have difficulties using the Odeuropa EOKG MCP server, please don't hesitate to <a href="mailto:rise@unibas.ch">contact</a> the <a href="https://rise.unibas.ch/en/">Research and Infrastructure Support</a> (RISE) group at the University of Basel for assistance.</p>
 </body>
 </html>
