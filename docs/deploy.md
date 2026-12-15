@@ -25,7 +25,7 @@ All variables are optional.
 | `EOKG_HTTP_RESPONSE_TIMEOUT_MS` | `120000` | Wall-clock limit per request to `/mcp`. Sends 504, or ends a stream already started. |
 | `EOKG_HTTP_MAX_INFLIGHT` | `16` | Concurrent requests to `/mcp`. More get 503 with `Retry-After: 5`. |
 | `GLAMA_CLAIM` | unset | Glama's connector claim token. When set, `GET /.well-known/glama.json` serves it as the domain ownership proof; otherwise that path is 404. A value with characters other than letters, digits, `_` and `-` stops the server at startup. Keep it set after the claim: Glama re-checks daily. |
-| `EOKG_LOG` | off | `1` writes one JSON line per tool call to stderr. |
+| `EOKG_LOG` | off | `1` writes one JSON line per tool call to stderr, naming a 2026-07-28 client; a 2025 client is named once, on an `initialize` line. |
 | `EOKG_LOG_INPUT` | off | `1` adds the tool arguments to that line. Off by default on HTTP because search text is user content. |
 
 The Origin check allows a missing Origin, `null`, non-http(s) schemes and loopback on any port. Requests larger than 1 MiB are refused with 413; a client still sending a much larger body may see the connection close before it reads that response. Compressed request bodies (any `Content-Encoding` but `identity`) get 415. Railpack installs the Node version in `.nvmrc`.

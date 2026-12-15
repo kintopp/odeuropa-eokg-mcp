@@ -14,6 +14,7 @@ import {
   HTTP_MAX_INFLIGHT, MCP_ALLOWED_ORIGINS, MCP_ALLOWED_HOSTS, GLAMA_CLAIM,
 } from './config.js';
 import { parseMcpAllowedOrigins, isAllowedOrigin, isAllowedHost } from './lib/origin.js';
+import { clientFields, ENVELOPE_REVISION } from './lib/client_fields.js';
 
 const log = (...args) => console.error('[odeuropa-eokg-mcp]', ...args);
 
@@ -54,7 +55,23 @@ const LANDING_PAGE_HTML = `<!DOCTYPE html>
 `;
 const LANDING_PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
 
-const handler = createMcpHandler(() => createServer(), {
+// Stateless 2025 clients name themselves only in `initialize`, a request of its own whose
+// server closes holding that identity; 2026-07-28 clients are named on each tool line instead.
+function logInitialize(mcp) {
+  const { server } = mcp;
+  server.onclose = () => {
+    if (process.env.EOKG_LOG !== '1') return;
+    const protocol = server.getNegotiatedProtocolVersion();
+    const info = server.getClientVersion();
+    if (!info || !protocol || protocol >= ENVELOPE_REVISION) return;
+    console.error(JSON.stringify({
+      message: 'initialize', ...clientFields(info, protocol, server.getClientCapabilities()),
+    }));
+  };
+  return mcp;
+}
+
+const handler = createMcpHandler(() => logInitialize(createServer()), {
   maxRequestBodySize: HTTP_MAX_BODY_BYTES,
   onerror: (err) => log('transport error:', err),
 });

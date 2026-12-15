@@ -170,6 +170,69 @@ test('a browser GET /mcp gets the static landing page; other GETs stay 405, and 
   });
 });
 
+const logLines = (server) => server.stderr().split('\n').flatMap((l) => {
+  try { return [JSON.parse(l)]; } catch { return []; }
+});
+
+async function waitFor(fn, ms = 2000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = fn();
+    if (v || Date.now() > end) return v;
+    await sleep(25);
+  }
+}
+
+test('EOKG_LOG names a 2026-07-28 client on its tool line, capability names only', async () => {
+  stubDelayMs = 0;
+  await withServer({ EOKG_LOG: '1' }, async (server) => {
+    await post(server, modernHeaders('tools/call', 'eokg_list_datasets'), {
+      jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: {
+        name: 'eokg_list_datasets', arguments: {},
+        _meta: {
+          ...envelope(),
+          'io.modelcontextprotocol/clientCapabilities': {
+            sampling: { secretValue: 'CAPVALUE' },
+            extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['EXTVALUE'] } },
+          },
+        },
+      },
+    });
+    const line = await waitFor(() => logLines(server).find((l) => l.tool === 'eokg_list_datasets'));
+    assert.equal(line?.client, 'http-transport-test', server.stderr());
+    assert.equal(line?.client_version, '0.0.0');
+    assert.equal(line?.protocol, MODERN);
+    assert.deepEqual(line?.capabilities, ['sampling', 'extensions']);
+    assert.deepEqual(line?.extensions, ['io.modelcontextprotocol/ui']);
+    assert.ok(!/CAPVALUE|EXTVALUE/.test(server.stderr()), 'capability values never reach the log');
+    assert.ok(!logLines(server).some((l) => l.message === 'initialize'), 'a modern request logs no initialize line');
+  });
+});
+
+test('EOKG_LOG logs one initialize line naming a 2025 client, and none without EOKG_LOG', async () => {
+  const init = {
+    jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: LEGACY, capabilities: { roots: {} }, clientInfo: { name: 'legacy-t', version: '9' } },
+  };
+  await withServer({ EOKG_LOG: '1' }, async (server) => {
+    await post(server, {}, init);
+    await legacyCall(server, 'eokg_list_datasets', {});
+    const inits = () => logLines(server).filter((l) => l.message === 'initialize');
+    await waitFor(() => inits().length);
+    assert.equal(inits().length, 1, server.stderr());
+    assert.equal(inits()[0].client, 'legacy-t');
+    assert.equal(inits()[0].client_version, '9');
+    assert.equal(inits()[0].protocol, LEGACY);
+    assert.deepEqual(inits()[0].capabilities, ['roots']);
+  });
+  await withServer({}, async (server) => {
+    await post(server, {}, init);
+    await sleep(200);
+    assert.ok(!server.stderr().includes('legacy-t'), server.stderr());
+  });
+});
+
 test('POST /mcp responses carry X-Accel-Buffering: no', async () => {
   await withServer({}, async (server) => {
     const res = await modernList(server);

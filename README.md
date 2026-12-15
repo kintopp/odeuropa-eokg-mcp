@@ -110,7 +110,7 @@ All variables are optional.
 | `EOKG_SKOSMOS_BASE` | `https://vocab.odeuropa.eu/rest/v1/` | Skosmos REST base for vocabulary search. |
 | `EOKG_TIMEOUT_MS` | `45000` | Per-request timeout (1,000–600,000). The endpoint's gateway cuts at 60 s. |
 | `EOKG_RESULT_CHAR_CEILING` | `150000` | Upper bound on a tool result's size in characters. |
-| `EOKG_LOG` | off | `1` writes one JSON line per tool call to stderr. |
+| `EOKG_LOG` | off | `1` writes one JSON line per tool call to stderr, naming a 2026-07-28 client; a 2025 client is named once, on an `initialize` line. |
 
 To host your own instance, run `npm run serve`, which serves stateless Streamable HTTP from `src/http.js`. Setup, HTTP variables and limits are in [docs/deploy.md](docs/deploy.md).
 

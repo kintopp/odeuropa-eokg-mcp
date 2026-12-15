@@ -4,7 +4,9 @@
 // ctx.mcpReq.signal for abort propagation — through unchanged.
 //
 // Logging is OFF by default; set EOKG_LOG=1 for one JSON line per call on stderr:
-// { tool, ms, ok, error?, input?, progress_token?, output_bytes, structured_bytes }.
+// { tool, ms, ok, error?, client?, client_version?, protocol?, capabilities?, extensions?,
+//   input?, progress_token?, output_bytes, structured_bytes }.
+// The client fields come from a 2026-07-28 request envelope; capabilities are names only.
 // `progress_token: true` shows which hosts ask for progress. A local debug
 // aid, NOT a shared analyser contract — the shape matches the sibling servers only
 // so the same jq filters work. The env is read at call time (like the auth seam),
@@ -19,6 +21,7 @@
 import { performance } from 'node:perf_hooks';
 import { formatErrorText } from './errors.js';
 import { progressTokenOf } from './progress.js';
+import { envelopeClientFields } from './client_fields.js';
 
 const LOG_ENV = 'EOKG_LOG';
 // Cap the logged input so one oversized query (up to MAX_QUERY_LEN) can't bloat a
@@ -74,6 +77,7 @@ export function withTool(name, label, handler) {
         ms,
         ok: !result?.isError,
         ...(error && { error }),
+        ...envelopeClientFields(callArgs[1]),
         ...(input && { input }),
         ...(progressTokenOf(callArgs[1]) != null && { progress_token: true }),
         output_bytes: outputBytes,
