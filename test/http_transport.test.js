@@ -154,6 +154,7 @@ test('a browser GET /mcp gets the static landing page; other GETs stay 405, and 
     assert.ok(html.includes('not meant to be opened in a web browser'), 'the page says what the URL is for');
     assert.ok(html.includes('https://github.com/kintopp/odeuropa-eokg-mcp#installation'), 'it links the install guide');
     assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'none'/);
+    assert.equal(page.headers.get('x-content-type-options'), 'nosniff', 'the only HTML response is not sniffed');
     assert.match(page.headers.get('vary') ?? '', /\bAccept\b/);
 
     const plain = await fetch(server.mcp, { headers: { accept: 'application/json, text/event-stream' } });
@@ -167,6 +168,18 @@ test('a browser GET /mcp gets the static landing page; other GETs stay 405, and 
 
     assert.notEqual((await fetch(server.mcp, { method: 'POST', headers: { accept: 'text/html' } })).status, 200,
       'only GET gets the page');
+  });
+});
+
+test('every route sends nosniff and HSTS without includeSubDomains', async () => {
+  await withServer({}, async (server) => {
+    const targets = [server.mcp, `${server.url}/health`, `${server.url}/nope`];
+    for (const target of targets) {
+      const res = await fetch(target, { headers: { accept: 'application/json' } });
+      assert.equal(res.headers.get('x-content-type-options'), 'nosniff', target);
+      assert.equal(res.headers.get('strict-transport-security'), 'max-age=31536000', target);
+    }
+    assert.match(await rawRequest(server, '//%'), /\r\nx-content-type-options: nosniff\r\n/i, 'the 400 too');
   });
 });
 
