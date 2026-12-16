@@ -173,7 +173,7 @@ function renderText(s) {
 export function registerSearchSmellsTool(server) {
   server.registerTool(
     SEARCH_SMELLS_TOOL_NAME,
-    { title: SEARCH_SMELLS_TOOL_NAME, description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
+    { title: 'Search Smell Excerpts', description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
     withTool(SEARCH_SMELLS_TOOL_NAME, 'Search failed', async (args, ctx) => {
       const signal = ctx?.mcpReq?.signal;
       const { limit, offset, language, dataset } = args;

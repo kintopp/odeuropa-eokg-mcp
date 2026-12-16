@@ -217,7 +217,7 @@ async function findByLabel(args, signal) {
 export function registerFindConceptsTool(server) {
   server.registerTool(
     FIND_CONCEPTS_TOOL_NAME,
-    { title: FIND_CONCEPTS_TOOL_NAME, description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
+    { title: 'Find Smell Concepts', description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
     withTool(FIND_CONCEPTS_TOOL_NAME, 'Finding concepts failed', async (args, ctx) => {
       if ((args.query === undefined) === (args.iconclass === undefined)) {
         throw new ToolError(

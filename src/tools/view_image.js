@@ -77,7 +77,7 @@ export function registerViewImageTool(server) {
     server,
     VIEW_IMAGE_TOOL_NAME,
     {
-      title: VIEW_IMAGE_TOOL_NAME, description, inputSchema, outputSchema,
+      title: 'View Image', description, inputSchema, outputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
       _meta: { ui: { resourceUri: VIEWER_RESOURCE_URI } },
     },

@@ -29,7 +29,7 @@ const fmt = (n) => n.toLocaleString('en-US');
 export function registerListDatasetsTool(server) {
   server.registerTool(
     LIST_DATASETS_TOOL_NAME,
-    { title: LIST_DATASETS_TOOL_NAME, description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
+    { title: 'List Datasets', description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
     withTool(LIST_DATASETS_TOOL_NAME, 'Listing datasets failed', async () => {
       const structured = {
         snapshot_date: DATASETS_SNAPSHOT_DATE,

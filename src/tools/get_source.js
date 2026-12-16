@@ -193,7 +193,7 @@ function renderText(s) {
 export function registerGetSourceTool(server) {
   server.registerTool(
     GET_SOURCE_TOOL_NAME,
-    { title: GET_SOURCE_TOOL_NAME, description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
+    { title: 'Get Source', description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
     withTool(GET_SOURCE_TOOL_NAME, 'Getting the source failed', async (args, ctx) => {
       const signal = ctx?.mcpReq?.signal;
       const { limit, offset } = args;

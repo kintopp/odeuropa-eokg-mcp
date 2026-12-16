@@ -96,7 +96,7 @@ function renderText(s) {
 export function registerFindVisualSmellsTool(server) {
   server.registerTool(
     FIND_VISUAL_SMELLS_TOOL_NAME,
-    { title: FIND_VISUAL_SMELLS_TOOL_NAME, description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
+    { title: 'Find Smells in Images', description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
     withTool(FIND_VISUAL_SMELLS_TOOL_NAME, 'Finding images failed', async (args, ctx) => {
       const signal = ctx?.mcpReq?.signal;
       const concept = parseId('concept', args.concept);

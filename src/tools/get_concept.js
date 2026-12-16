@@ -113,7 +113,7 @@ function renderText(s) {
 export function registerGetConceptTool(server) {
   server.registerTool(
     GET_CONCEPT_TOOL_NAME,
-    { title: GET_CONCEPT_TOOL_NAME, description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
+    { title: 'Get Concept Details', description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
     withTool(GET_CONCEPT_TOOL_NAME, 'Getting the concept failed', async (args, ctx) => {
       const id = parseId('concept', args.id);
       const signal = ctx?.mcpReq?.signal;

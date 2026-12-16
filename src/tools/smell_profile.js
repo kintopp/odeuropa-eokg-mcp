@@ -194,7 +194,7 @@ function renderText(s) {
 export function registerSmellProfileTool(server) {
   server.registerTool(
     SMELL_PROFILE_TOOL_NAME,
-    { title: SMELL_PROFILE_TOOL_NAME, description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
+    { title: 'Smell Profile', description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
     withTool(SMELL_PROFILE_TOOL_NAME, 'Profiling failed', async (args, ctx) => {
       const signal = ctx?.mcpReq?.signal;
       const concept = parseId('concept', args.concept);

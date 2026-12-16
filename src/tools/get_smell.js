@@ -132,7 +132,7 @@ function renderText(s, uuid) {
 export function registerGetSmellTool(server) {
   server.registerTool(
     GET_SMELL_TOOL_NAME,
-    { title: GET_SMELL_TOOL_NAME, description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
+    { title: 'Get Smell Reference', description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
     withTool(GET_SMELL_TOOL_NAME, 'Getting the smell failed', async (args, ctx) => {
       const id = parseId('smell', args.id);
       const signal = ctx?.mcpReq?.signal;

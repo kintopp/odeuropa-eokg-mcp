@@ -52,6 +52,26 @@ test('exposes the expected tools with strict, $ref-free input schemas', async ()
   });
 });
 
+// A title that falls back to the tool name, or keeps the eokg_ prefix, is what directories show as
+// the tool's label.
+test('every tool has its readable title', async () => {
+  await withClient('eokg-smoke', async (client) => {
+    const { tools } = await client.listTools();
+    assert.deepEqual(Object.fromEntries(tools.map((t) => [t.name, t.title])), {
+      eokg_list_datasets: 'List Datasets',
+      eokg_get_smell: 'Get Smell Reference',
+      eokg_find_concepts: 'Find Smell Concepts',
+      eokg_get_concept: 'Get Concept Details',
+      eokg_search_smells: 'Search Smell Excerpts',
+      eokg_get_source: 'Get Source',
+      eokg_inspect_image: 'Inspect Image',
+      eokg_view_image: 'View Image',
+      eokg_smell_profile: 'Smell Profile',
+      eokg_find_visual_smells: 'Find Smells in Images',
+    });
+  });
+});
+
 test('every registered tool is listed in REQUIRED_PROPS', async () => {
   await withClient('eokg-smoke', async (client) => {
     const { tools } = await client.listTools();

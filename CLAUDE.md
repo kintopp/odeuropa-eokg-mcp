@@ -25,7 +25,7 @@ An MCP server over the European Olfactory Knowledge Graph (EOKG, Odeuropa): a pu
 - **stdout is JSON-RPC only.** All logging goes through `console.error`.
 - **Never set a human-readable `serverInfo.title`.** Claude Desktop derives tool ids from it and drops the tools from tool search. Use only the machine name.
 - **Backend constants live in `src/config.js`.** Don't scatter magic strings.
-- Register tools as in `src/tools/list_datasets.js`: `server.registerTool(name, { title, description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS }, withTool(name, label, async (args, ctx) => …))`, passing `ctx?.mcpReq?.signal` to the backend.
+- Register tools as in `src/tools/list_datasets.js`: `server.registerTool(name, { title, description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS }, withTool(name, label, async (args, ctx) => …))`, passing `ctx?.mcpReq?.signal` to the backend. `title` is a readable literal without the `eokg_` prefix ("Find Smell Concepts").
 - Every tool lives in `src/tools/<name>.js`, is registered in `src/server.js` and is listed in `REQUIRED_PROPS` in `test/smoke.test.js`.
 - Every SPARQL query is sent through `sparqlSelect(name, body)` with a unique `eokg:<name>` label; the offline stub router depends on it.
 - Committed files never reference `plans/` or `research/` by path (both are gitignored).

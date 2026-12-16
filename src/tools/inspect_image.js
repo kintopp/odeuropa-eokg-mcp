@@ -69,7 +69,7 @@ function renderText(s) {
 export function registerInspectImageTool(server) {
   server.registerTool(
     INSPECT_IMAGE_TOOL_NAME,
-    { title: INSPECT_IMAGE_TOOL_NAME, description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
+    { title: 'Inspect Image', description, inputSchema, outputSchema, annotations: READ_ONLY_ANNOTATIONS },
     withTool(INSPECT_IMAGE_TOOL_NAME, 'Inspecting the image failed', async (args, ctx) => {
       const signal = ctx?.mcpReq?.signal;
       const { header, warnings } = await lookupHostedImage(parseId('source', args.id), signal);
