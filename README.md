@@ -179,3 +179,5 @@ Cite the data you report separately, as the European Olfactory Knowledge Graph (
 [MIT](./LICENSE) © 2026 University of Basel. The licence covers the code, not the EOKG data it queries.
 
 The European Olfactory Knowledge Graph has its own licence: its dump is published on Zenodo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by Pasquale Lisena, Thibault Ehrhart and Raphaël Troncy (EURECOM) for the Odeuropa project, https://doi.org/10.5281/zenodo.10709702. Individual sources carry their own licence in the graph.
+
+[![Glama MCP server](https://glama.ai/mcp/servers/kintopp/odeuropa-eokg-mcp/badges/score.svg)](https://glama.ai/mcp/servers/kintopp/odeuropa-eokg-mcp)
