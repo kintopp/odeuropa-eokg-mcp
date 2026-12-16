@@ -137,6 +137,49 @@ test('2026-07-28 wire: server/discover and enveloped tools/list answer as JSON',
   });
 });
 
+// Failure modes:
+// - tools/list, server/discover, resources/list or the viewer page carries no hint, the SDK's
+//   0 ms private default, or one longer than an hour (strict schemas turn a stale list into errors);
+// - a tool result carries a cache hint;
+// - a 2025 response carries ttlMs or cacheScope, which only the 2026 codec may add.
+test('2026-07-28 wire: lists, discovery and the viewer page are cacheable for an hour, public', async () => {
+  const HOUR = { ttlMs: 3_600_000, cacheScope: 'public' };
+  const hint = (r) => ({ ttlMs: r.body?.result?.ttlMs, cacheScope: r.body?.result?.cacheScope });
+  await withServer({}, async (server) => {
+    const modern = (method, params = {}, name) => post(server, modernHeaders(method, name),
+      { jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: envelope() } });
+    assert.deepEqual(hint(await modernList(server)), HOUR, 'tools/list');
+    assert.deepEqual(hint(await modern('server/discover', { supportedVersions: [MODERN] })), HOUR, 'server/discover');
+    const resources = await modern('resources/list');
+    assert.deepEqual(hint(resources), HOUR, 'resources/list');
+    const uri = 'ui://odeuropa/image-viewer.html';
+    assert.ok(resources.body?.result?.resources?.some((r) => r.uri === uri), JSON.stringify(resources.body));
+    const page = await modern('resources/read', { uri }, uri);
+    assert.match(page.body?.result?.contents?.[0]?.text ?? '', /<html/i);
+    assert.deepEqual(hint(page), HOUR, 'the viewer page');
+    const call = await modernCall(server, 'eokg_list_datasets', {});
+    assert.notEqual(call.body?.result?.isError, true, JSON.stringify(call.body));
+    assert.ok(!('ttlMs' in call.body.result) && !('cacheScope' in call.body.result), 'tools/call carries no hint');
+  });
+});
+
+test('2025 wire: no response carries a cache hint', async () => {
+  const legacy = (server, method, params = {}) => post(server, { 'mcp-protocol-version': '2025-11-25' },
+    { jsonrpc: '2.0', id: 1, method, params });
+  await withServer({}, async (server) => {
+    const responses = {
+      'tools/list': await legacy(server, 'tools/list'),
+      'resources/list': await legacy(server, 'resources/list'),
+      'resources/read': await legacy(server, 'resources/read', { uri: 'ui://odeuropa/image-viewer.html' }),
+      'tools/call': await legacy(server, 'tools/call', { name: 'eokg_list_datasets', arguments: {} }),
+    };
+    for (const [method, r] of Object.entries(responses)) {
+      assert.ok(r.body?.result, `${method}: ${JSON.stringify(r.body)}`);
+      assert.ok(!('ttlMs' in r.body.result) && !('cacheScope' in r.body.result), `${method} carries a hint`);
+    }
+  });
+});
+
 test('GET /mcp is 405 and carries X-Accel-Buffering', async () => {
   await withServer({}, async (server) => {
     const res = await fetch(server.mcp);

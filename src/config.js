@@ -57,9 +57,14 @@ export const EXPLORER_BASE_URL = 'https://explorer.odeuropa.eu';
 export const READ_ONLY_ANNOTATIONS = Object.freeze({
   readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true,
 });
+// SEP-2549 cache hints, read only on the 2026-07-28 wire. An hour, public, and no longer: input
+// schemas are .strict(), so a client holding a pre-deploy tools/list gets hard errors on a changed
+// schema until the hint expires. The viewer's resources/read takes the same hint per resource.
+export const DEPLOY_STABLE_CACHE_HINT = Object.freeze({ ttlMs: 60 * 60 * 1000, cacheScope: 'public' });
 export const CACHE_HINTS = Object.freeze({
-  'tools/list': { ttlMs: 24 * 60 * 60 * 1000, cacheScope: 'public' },
-  'server/discover': { ttlMs: 60 * 60 * 1000, cacheScope: 'public' },
+  'tools/list': DEPLOY_STABLE_CACHE_HINT,
+  'server/discover': DEPLOY_STABLE_CACHE_HINT,
+  'resources/list': DEPLOY_STABLE_CACHE_HINT,
 });
 // Measured 2026-10-23 (a live count takes ~20 s, too slow per call). Graph URI = DATASET_GRAPH_BASE + name.
 export const DATASET_GRAPH_BASE = 'http://data.odeuropa.eu/';

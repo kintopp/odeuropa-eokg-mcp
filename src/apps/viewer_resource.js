@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { VIEWER_RESOURCE_URI } from '../tools/view_image.js';
+import { DEPLOY_STABLE_CACHE_HINT } from '../config.js';
 
 const html = readFileSync(new URL('./image-viewer.html', import.meta.url), 'utf8');
 
@@ -11,6 +12,8 @@ const UI_META = { csp: { resourceDomains: ['https://data.odeuropa.eu'], connectD
 
 export function registerViewerResource(server) {
   registerAppResource(server, 'Odeuropa image viewer', VIEWER_RESOURCE_URI,
-    { description: 'Artwork image with the EOKG bounding boxes.', mimeType: RESOURCE_MIME_TYPE, _meta: { ui: UI_META } },
+    // The page is the committed build (a missing file fails the import), so the hint never covers a fallback.
+    { description: 'Artwork image with the EOKG bounding boxes.', mimeType: RESOURCE_MIME_TYPE, _meta: { ui: UI_META },
+      cacheHint: DEPLOY_STABLE_CACHE_HINT },
     async () => ({ contents: [{ uri: VIEWER_RESOURCE_URI, mimeType: RESOURCE_MIME_TYPE, text: html, _meta: { ui: UI_META } }] }));
 }
