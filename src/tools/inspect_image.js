@@ -6,8 +6,9 @@ import { parseId } from '../lib/ids.js';
 import { jpegDimensions } from '../lib/jpeg.js';
 import { mirrorWarnings } from '../lib/warnings.js';
 import { fetchKgImage } from '../image/client.js';
+import { fitForVision } from '../image/sizing.js';
 import { lookupHostedImage, scoredFragments, imageInputFields, imageLinkLines } from './get_source.js';
-import { READ_ONLY_ANNOTATIONS, VISION_MAX_EDGE } from '../config.js';
+import { READ_ONLY_ANNOTATIONS } from '../config.js';
 
 export const INSPECT_IMAGE_TOOL_NAME = 'eokg_inspect_image';
 
@@ -73,17 +74,22 @@ export function registerInspectImageTool(server) {
       const signal = ctx?.mcpReq?.signal;
       const { header, warnings } = await lookupHostedImage(parseId('source', args.id), signal);
 
-      const [{ objects: kept, hidden }, { buffer, mimeType }] = await Promise.all([
+      const [{ objects: kept, hidden }, fetched] = await Promise.all([
         scoredFragments(header.id, args.min_score, signal),
         fetchKgImage(header.image_url, { signal }),
       ]);
-      const dims = jpegDimensions(buffer);
+      const dims = jpegDimensions(fetched.buffer);
+      let { buffer, mimeType } = fetched;
       const objects = kept.map((o) => (dims ? { ...o, box_pct: toPct(o, dims) } : o));
       if (!dims) {
         warnings.push('Image dimensions could not be read; boxes are given in pixels only.');
       } else {
-        if (Math.max(dims.width, dims.height) > VISION_MAX_EDGE) {
-          warnings.push(`This image is ${dims.width}×${dims.height} px; your client may downscale it. Percent boxes stay valid.`);
+        const fitted = await fitForVision(fetched, dims);
+        ({ buffer, mimeType } = fitted);
+        if (fitted.resized) {
+          const { width: w, height: h } = fitted.resized;
+          warnings.push(`The picture was downscaled from ${dims.width}×${dims.height} to ${w}×${h} px to fit a vision model's limit. ` +
+            `Percent boxes stay valid; pixel boxes, width and height refer to the ${dims.width}×${dims.height} original.`);
         }
         const over = (o) => (100 * (o.box_px.x + o.box_px.w)) / dims.width > 100 + OVERSHOOT_PCT ||
           (100 * (o.box_px.y + o.box_px.h)) / dims.height > 100 + OVERSHOOT_PCT;

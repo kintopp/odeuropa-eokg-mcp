@@ -2,7 +2,7 @@
 
 ## What this is
 
-An MCP server over the European Olfactory Knowledge Graph (EOKG, Odeuropa): a public GraphDB SPARQL endpoint with ~2.4M smell references from European texts and images (1600–1920). Node 24, pure ESM, no build step; runtime deps are `@modelcontextprotocol/server`, `@modelcontextprotocol/node` and `zod`.
+An MCP server over the European Olfactory Knowledge Graph (EOKG, Odeuropa): a public GraphDB SPARQL endpoint with ~2.4M smell references from European texts and images (1600–1920). Node 24, pure ESM, no build step; runtime deps are `@modelcontextprotocol/server`, `@modelcontextprotocol/node`, `zod` and `sharp` (downscales images for `eokg_inspect_image`).
 
 ## Commands
 

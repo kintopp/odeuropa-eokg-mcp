@@ -145,7 +145,14 @@ export const SNIPPET_CHARS = 300;
 // Images: IMAGE_URL_RE is a security boundary (the only host the server ever fetches binaries from).
 export const IMAGE_URL_RE = /^https:\/\/data\.odeuropa\.eu\/image\/[A-Za-z0-9._~%-]+$/;
 export const MAX_IMAGE_BYTES = 3_700_000; // Bedrock/Vertex allow 5 MB per image after base64 (4/3 larger)
-export const VISION_MAX_EDGE = 1988; // long edge a vision encoder accepts without downscaling
+// Vision sizing: models bill an image in 28×28-px patches, ⌈w/28⌉ × ⌈h/28⌉ visual tokens, and downscale anything
+// over 4784 tokens before the model sees it. The edge cap is 71 patches, not the high-resolution tier's 2576: once a
+// request carries more than 20 images every image drops to a ~2000 px per-side limit, and one image past it fails the
+// request on every later turn. Don't round it up to 2016, which is over that limit.
+export const VISION_PATCH = 28;
+export const VISION_MAX_EDGE = 71 * VISION_PATCH; // 1988
+export const VISION_MAX_TOKENS = 4784;
+export const VISION_JPEG_QUALITY = 85; // re-encode quality of a downscaled copy
 export const IMAGE_CACHE_MAX = 16;
 export const SOURCE_DEFAULT_LIMIT = 20;
 export const SOURCE_MAX_LIMIT = 100;

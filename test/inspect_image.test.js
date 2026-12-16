@@ -4,6 +4,7 @@
 
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { createServer } from '../src/server.js';
@@ -261,11 +262,74 @@ test('a refused redirect / network failure reads as an unexpected redirect', asy
   assert.ok(res.content[0].text.includes('unexpected redirect'));
 });
 
-test('a 2000×2326 image gets the downscale warning', async () => {
-  imageHandler = async () => jpegResponse(2000, 2326);
+// Vision sizing: a model bills ⌈w/28⌉ × ⌈h/28⌉ visual tokens and downscales past 4784 of them; past 20 images a
+// request fails outright on any side over ~2000 px, so the server caps the long edge at 1988 (71 patches).
+// Failure modes:
+// - an oversized image is still sent at its native size (the request then fails on every later turn);
+// - the delivered size fits but is needlessly small (a conservative bound passes a fit-only test, hence the +1 check);
+// - the aspect ratio drifts, so percent boxes no longer land on the objects;
+// - a small image is enlarged, or re-encoded when it already fits;
+// - width/height/box_px switch to the delivered frame without saying so;
+// - an oversized image that can't be decoded is sent anyway.
+const realJpeg = (w, h) => sharp({ create: { width: w, height: h, channels: 3, background: '#a85' } }).jpeg().toBuffer();
+const realResponse = async (w, h) => new Response(await realJpeg(w, h), { status: 200, headers: { 'content-type': 'image/jpeg' } });
+const patches = (w, h) => Math.ceil(w / 28) * Math.ceil(h / 28);
+const fitsVision = (w, h) => w <= 1988 && h <= 1988 && patches(w, h) <= 4784;
+const delivered = async (res) => {
+  const m = await sharp(Buffer.from(res.content[0].data, 'base64')).metadata();
+  return { width: m.width, height: m.height, format: m.format };
+};
+
+test('a 2000×2326 image is downscaled to 1709×1988; reported size and boxes stay in the original frame', async () => {
+  imageHandler = () => realResponse(2000, 2326);
+  const res = await inspect({ min_score: 0 });
+  assert.notEqual(res.isError, true, res.content?.[0]?.text);
+  const s = assertWireValid(outputSchema, res.structuredContent);
+  assert.deepEqual(await delivered(res), { width: 1709, height: 1988, format: 'jpeg' });
+  assert.equal(res.content[0].mimeType, 'image/jpeg');
+  assert.equal(s.width, 2000);
+  assert.equal(s.height, 2326);
+  assert.deepEqual(s.objects.find((o) => o.box_px.x === 138).box_pct, { x: 6.9, y: 16.25, w: 5.1, h: 5.16 });
+  assert.equal(s.byte_size, Buffer.from(res.content[0].data, 'base64').length);
+  const w = 'The picture was downscaled from 2000×2326 to 1709×1988 px';
+  assert.ok(s.warnings.some((x) => x.startsWith(w) && x.includes('Percent boxes stay valid') && x.includes('refer to the 2000×2326 original')));
+  assert.ok(res.content[1].text.includes(`⚠ ${w}`));
+  assert.ok(!res.content[1].text.includes('may downscale'));
+});
+
+test('every oversized shape arrives at the largest size that fits, at its own aspect', async () => {
+  for (const [W, H] of [[2000, 2326], [4000, 1000], [1000, 4000], [3000, 3000], [1960, 1932]]) {
+    clearImageCache();
+    imageHandler = () => realResponse(W, H);
+    const res = await inspect();
+    const { width: w, height: h } = await delivered(res);
+    const where = `${W}×${H} → ${w}×${h}`;
+    assert.ok(fitsVision(w, h), where);
+    assert.ok(w <= W && h <= H, where);
+    assert.ok(Math.abs(w - (W * Math.max(w, h)) / Math.max(W, H)) <= 1, where);
+    assert.ok(Math.abs(h - (H * Math.max(w, h)) / Math.max(W, H)) <= 1, where);
+    // One pixel more on the long edge, short edge at the same aspect, no longer fits.
+    const L = Math.max(w, h) + 1;
+    const S = Math.max(1, Math.round((L * Math.min(W, H)) / Math.max(W, H)));
+    assert.ok(!fitsVision(L, S), `${where}: ${L}×${S} would fit too`);
+  }
+});
+
+test('an image that already fits is sent byte for byte, without a warning', async () => {
+  const bytes = await realJpeg(1960, 1904); // 70 × 68 = 4760 patches
+  imageHandler = async () => new Response(bytes, { status: 200, headers: { 'content-type': 'image/jpeg' } });
   const res = await inspect();
-  assert.ok(res.structuredContent.warnings.some((w) => w.includes('2000×2326') && w.includes('may downscale')));
-  assert.ok(res.content[1].text.includes('⚠ This image is 2000×2326 px'));
+  assert.ok(Buffer.from(res.content[0].data, 'base64').equals(bytes));
+  assert.equal(res.structuredContent.warnings, undefined);
+});
+
+test('an oversized image that cannot be decoded is refused, not sent at full size', async () => {
+  imageHandler = async () => jpegResponse(2000, 2326); // header only, no pixel data
+  const res = await inspect();
+  assert.equal(res.isError, true);
+  assert.equal(res.content.some((c) => c.type === 'image'), false);
+  assert.ok(res.content[0].text.includes('2000×2326 px, over what a vision model accepts'));
+  assert.ok(res.content[0].text.includes('Open image_url in a browser'));
 });
 
 test('boxes past the image edge warn and are clamped to 100%', async () => {
