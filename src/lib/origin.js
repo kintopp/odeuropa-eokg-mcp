@@ -8,11 +8,12 @@ const DEFAULT_WEB_HOST_PATTERNS = [
   /^claude\.ai$/i, /^.+\.claude\.ai$/i,
   /^claude\.com$/i, /^.+\.claude\.com$/i,
   /^chatgpt\.com$/i, /^.+\.chatgpt\.com$/i,
-  /^.+\.openai\.com$/i,
+  /^openai\.com$/i, /^.+\.openai\.com$/i,
   /^mistral\.ai$/i, /^.+\.mistral\.ai$/i,
 ];
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const LOOPBACK_BINDS = new Set(['localhost', '127.0.0.1', '::1']);
 
 function entryToHostPattern(entry) {
   let host = entry;
@@ -48,4 +49,21 @@ export function isAllowedHost(hostHeader, allowedHosts) {
   let hostname;
   try { hostname = new URL(`http://${hostHeader}`).hostname; } catch { return false; }
   return allowedHosts.some((h) => h.toLowerCase() === hostname);
+}
+
+/** Where to listen: MCP_BIND_HOST, else all interfaces on Railway (its edge connects from outside
+ *  the container), else loopback. */
+export function bindHost(override, railwayDomain) {
+  return override?.trim() || (railwayDomain?.trim() ? '0.0.0.0' : '127.0.0.1');
+}
+
+/** The hosts the Host header may name. Empty turns the check off: nothing configured and a bind
+ *  other than loopback, where the server cannot know its own name. */
+export function allowedHosts(configured, railwayDomain, bind) {
+  const hosts = [
+    ...(configured ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    railwayDomain?.trim(),
+  ].filter(Boolean);
+  if (hosts.length) return [...hosts, ...LOOPBACK_HOSTS];
+  return LOOPBACK_BINDS.has(bind) ? [...LOOPBACK_HOSTS] : [];
 }

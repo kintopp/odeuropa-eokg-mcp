@@ -11,9 +11,9 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createServer } from './server.js';
 import {
   SERVER_NAME, SERVER_VERSION, HTTP_PORT, HTTP_MAX_BODY_BYTES, HTTP_RESPONSE_TIMEOUT_MS,
-  HTTP_MAX_INFLIGHT, MCP_ALLOWED_ORIGINS, MCP_ALLOWED_HOSTS, GLAMA_CLAIM,
+  HTTP_MAX_INFLIGHT, MCP_ALLOWED_ORIGINS, MCP_ALLOWED_HOSTS, MCP_BIND_HOST, GLAMA_CLAIM,
 } from './config.js';
-import { parseMcpAllowedOrigins, isAllowedOrigin, isAllowedHost } from './lib/origin.js';
+import { parseMcpAllowedOrigins, isAllowedOrigin, isAllowedHost, allowedHosts as resolveAllowedHosts, bindHost } from './lib/origin.js';
 import { clientFields, ENVELOPE_REVISION } from './lib/client_fields.js';
 
 const log = (...args) => console.error('[odeuropa-eokg-mcp]', ...args);
@@ -25,12 +25,10 @@ if (GLAMA_CLAIM !== undefined && !/^[A-Za-z0-9_-]{1,200}$/.test(GLAMA_CLAIM)) {
 }
 
 const allowedOrigins = parseMcpAllowedOrigins(MCP_ALLOWED_ORIGINS);
-// Host check only when the operator configured a host; it fails open, Origin never does.
-const configuredHosts = [
-  ...(MCP_ALLOWED_HOSTS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
-  process.env.RAILWAY_PUBLIC_DOMAIN?.trim(),
-].filter(Boolean);
-const allowedHosts = configuredHosts.length ? [...configuredHosts, 'localhost', '127.0.0.1', '[::1]'] : [];
+const BIND_HOST = bindHost(MCP_BIND_HOST, process.env.RAILWAY_PUBLIC_DOMAIN);
+const allowedHosts = resolveAllowedHosts(MCP_ALLOWED_HOSTS, process.env.RAILWAY_PUBLIC_DOMAIN, BIND_HOST);
+if (allowedOrigins === '*') log('WARN: origin validation disabled (MCP_ALLOWED_ORIGINS=*)');
+if (allowedHosts.length === 0) log(`WARN: Host validation off: bound to ${BIND_HOST} with no MCP_ALLOWED_HOSTS`);
 
 // Static on purpose: nothing from the request may reach the page.
 const LANDING_PAGE_HTML = `<!DOCTYPE html>
@@ -223,9 +221,10 @@ const server = createHttpServer((req, res) => {
   }
 });
 
-server.listen(HTTP_PORT, '0.0.0.0');
+server.listen(HTTP_PORT, BIND_HOST);
 await once(server, 'listening');
-log(`listening on http://127.0.0.1:${server.address().port}`);
+const { address, port } = server.address();
+log(`listening on http://127.0.0.1:${port} (bound to ${address})`);
 
 process.once('SIGTERM', () => {
   log('SIGTERM: draining');

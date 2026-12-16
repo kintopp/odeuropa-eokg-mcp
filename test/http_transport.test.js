@@ -322,24 +322,61 @@ test('Origin preflight: allowed origin gets 204, a foreign one 403', async () =>
   });
 });
 
+// fetch() forbids overriding Host, so speak HTTP over a raw request.
+async function statusWithHost(server, host, path = '/mcp') {
+  const { request } = await import('node:http');
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: envelope() } });
+    const req = request(`${server.url}${path}`, path === '/mcp' ? {
+      method: 'POST',
+      headers: { ...modernHeaders('tools/list'), host, 'content-type': 'application/json',
+        accept: 'application/json, text/event-stream', 'content-length': Buffer.byteLength(body) },
+    } : { headers: { host } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+    req.on('error', reject);
+    req.end(path === '/mcp' ? body : undefined);
+  });
+}
+
 test('Host: with MCP_ALLOWED_HOSTS set, a foreign Host is 403 and the allowed Host passes', async () => {
   await withServer({ MCP_ALLOWED_HOSTS: 'example.org' }, async (server) => {
-    // fetch() forbids overriding Host, so speak HTTP over a raw request.
-    const { request } = await import('node:http');
-    const status = (host) => new Promise((resolve, reject) => {
-      const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: envelope() } });
-      const req = request(server.mcp, {
-        method: 'POST',
-        headers: { ...modernHeaders('tools/list'), host, 'content-type': 'application/json',
-          accept: 'application/json, text/event-stream', 'content-length': Buffer.byteLength(body) },
-      }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
-      req.on('error', reject);
-      req.end(body);
-    });
+    const status = (host) => statusWithHost(server, host);
     assert.equal(await status('evil.org'), 403);
     assert.equal(await status('example.org'), 200);
     assert.equal(await status('example.org:8443'), 200);
-    assert.equal((await fetch(`${server.url}/health`)).status, 200, '/health is exempt from the Host check');
+    assert.equal(await statusWithHost(server, 'evil.org', '/health'), 200, '/health is exempt from the Host check');
+  });
+});
+
+// A local run is the DNS-rebinding case: a page can point its own name at 127.0.0.1, but the
+// browser still sends that name as Host.
+test('a local run listens on loopback and answers only loopback names on /mcp', async () => {
+  await withServer({ RAILWAY_PUBLIC_DOMAIN: '' }, async (server) => {
+    assert.match(server.stderr(), /listening on \S+ \(bound to 127\.0\.0\.1\)/);
+    assert.equal(await statusWithHost(server, 'evil.example'), 403);
+    assert.equal(await statusWithHost(server, 'localhost:3000'), 200);
+    assert.equal(await statusWithHost(server, 'evil.example', '/health'), 200, '/health is exempt');
+  });
+});
+
+test('a bind beyond loopback with no host configured turns the Host check off, with a warning', async () => {
+  await withServer({ RAILWAY_PUBLIC_DOMAIN: '', MCP_BIND_HOST: '0.0.0.0' }, async (server) => {
+    assert.match(server.stderr(), /\(bound to 0\.0\.0\.0\)/);
+    assert.match(server.stderr(), /WARN: Host validation off/);
+    assert.equal(await statusWithHost(server, 'anything.example'), 200);
+  });
+});
+
+test('MCP_ALLOWED_ORIGINS=* serves a foreign Origin and its preflight, with a warning', async () => {
+  await withServer({ MCP_ALLOWED_ORIGINS: '*' }, async (server) => {
+    assert.match(server.stderr(), /WARN: origin validation disabled/);
+    const res = await post(server, { ...modernHeaders('tools/list'), origin: 'https://evil.example' },
+      { jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: envelope() } });
+    assert.equal(res.status, 200);
+    const pre = await fetch(server.mcp, { method: 'OPTIONS', headers: {
+      origin: 'https://evil.example', 'access-control-request-method': 'POST',
+      'access-control-request-headers': 'content-type, accept, mcp-protocol-version' } });
+    assert.equal(pre.status, 204);
+    assert.equal(pre.headers.get('access-control-allow-origin'), 'https://evil.example');
   });
 });
 
@@ -574,7 +611,8 @@ test('a body finishing after the 504 does not leave its tool running', { timeout
 });
 
 test('a client dropping mid-body is not logged as a failure, a real request failure is', async () => {
-  await withServer({}, async (server) => {
+  // With the Host check off, so the unparseable Host below reaches the Request instead of a 403.
+  await withServer({ RAILWAY_PUBLIC_DOMAIN: '', MCP_BIND_HOST: '0.0.0.0' }, async (server) => {
     const { port } = new URL(server.url);
     const dropped = connect(Number(port), '127.0.0.1');
     await once(dropped, 'connect');

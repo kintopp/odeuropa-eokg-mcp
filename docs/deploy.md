@@ -7,7 +7,7 @@ The endpoint is `POST /mcp`. `GET /health` returns `{ status, server, version, c
 ## Run locally
 
 ```sh
-npm run serve                      # listens on 0.0.0.0:3000
+npm run serve                      # listens on 127.0.0.1:3000
 PORT=8080 npm run serve
 ```
 
@@ -20,8 +20,9 @@ All variables are optional.
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT` | `3000` | Listen port (Railway sets it). `0` picks a free port. |
-| `MCP_ALLOWED_ORIGINS` | claude.ai, claude.com, chatgpt.com, `*.openai.com`, mistral.ai and their subdomains | Comma-separated exact origins or `*.host` globs. **Replaces** the defaults. `*` disables the check. A mismatch is 403. |
-| `MCP_ALLOWED_HOSTS` | unset | Comma-separated hostnames the `Host` header must match (a port is ignored). `RAILWAY_PUBLIC_DOMAIN` and localhost are added. With neither set, the Host check is skipped. |
+| `MCP_ALLOWED_ORIGINS` | claude.ai, claude.com, chatgpt.com, openai.com, mistral.ai and their subdomains | Comma-separated exact origins or `*.host` globs. **Replaces** the defaults. `*` disables the check (logged at startup); the hosted server runs this way. A mismatch is 403. |
+| `MCP_ALLOWED_HOSTS` | unset | Comma-separated hostnames the `Host` header must match (a port is ignored). `RAILWAY_PUBLIC_DOMAIN` and localhost are added. With neither set, only localhost passes, or, with a `MCP_BIND_HOST` other than loopback, the check is off (logged at startup). `/health` is never checked. |
+| `MCP_BIND_HOST` | `127.0.0.1`; `0.0.0.0` when `RAILWAY_PUBLIC_DOMAIN` is set | Listen address. `railway run` sets `RAILWAY_PUBLIC_DOMAIN` locally too. |
 | `EOKG_HTTP_RESPONSE_TIMEOUT_MS` | `120000` | Wall-clock limit per request to `/mcp`. Sends 504, or ends a stream already started. |
 | `EOKG_HTTP_MAX_INFLIGHT` | `16` | Concurrent requests to `/mcp`. More get 503 with `Retry-After: 5`. |
 | `GLAMA_CLAIM` | unset | Glama's connector claim token. When set, `GET /.well-known/glama.json` serves it as the domain ownership proof; otherwise that path is 404. A value with characters other than letters, digits, `_` and `-` stops the server at startup. Keep it set after the claim: Glama re-checks daily. |

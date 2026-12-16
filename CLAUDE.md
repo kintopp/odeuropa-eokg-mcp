@@ -45,7 +45,7 @@ Fixes of latent review findings bring in defects of their own, which the next re
 ## Architecture
 
 - `src/index.js`, `src/server.js`: stdio entry point and tool registration.
-- `src/http.js`, `src/lib/origin.js`: stateless Streamable HTTP entry (`npm run serve`) over `node:http`, adapted to the handler by the SDK's `toNodeHandler`. Guards, in order: Host, Origin, compressed-body refusal, in-flight cap, 1 MiB body, 120 s wall-clock response guard (details in `docs/deploy.md`). Never add a flag or `PORT` sniff to `src/index.js`.
+- `src/http.js`, `src/lib/origin.js`: stateless Streamable HTTP entry (`npm run serve`) over `node:http`, adapted to the handler by the SDK's `toNodeHandler`. Binds 127.0.0.1 unless `RAILWAY_PUBLIC_DOMAIN` or `MCP_BIND_HOST` is set. Guards, in order: Host (loopback names by default when run locally), Origin, compressed-body refusal, in-flight cap, 1 MiB body, 120 s wall-clock response guard (details in `docs/deploy.md`). Never add a flag or `PORT` sniff to `src/index.js`.
 - `src/config.js`: every backend constant, the dataset snapshot and `SERVER_INSTRUCTIONS`.
 - `src/tools/`: one file per tool (schemas, description, handler, shaping).
 - `src/sparql/`: SPARQL client, Lucene query building, prefixes and `queries/`.

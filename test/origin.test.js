@@ -1,8 +1,13 @@
 // Origin and Host validation for the HTTP endpoint. A wrong allow here is a DNS-rebinding hole.
+//
+// Host list and bind could fail by: a local run with nothing configured leaving the Host check off,
+// or a bind beyond loopback turning it on with no name it could answer to; a configured host or the
+// Railway domain dropping loopback; a local run binding beyond loopback, a Railway run binding only
+// loopback (the edge connects from outside the container), or MCP_BIND_HOST being ignored.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isAllowedOrigin, parseMcpAllowedOrigins, isAllowedHost } from '../src/lib/origin.js';
+import { isAllowedOrigin, parseMcpAllowedOrigins, isAllowedHost, allowedHosts, bindHost } from '../src/lib/origin.js';
 
 const defaults = parseMcpAllowedOrigins(undefined);
 
@@ -29,7 +34,7 @@ const CASES = [
   ['allowlisted subdomain as a prefix', 'https://www.claude.ai.evil.example', false],
   ['allowlisted name as a suffix', 'https://evilclaude.ai', false],
   ['malformed Origin', 'not a url', false],
-  ['bare openai.com (only *.openai.com is listed)', 'https://openai.com', false],
+  ['bare openai.com', 'https://openai.com', true],
 ];
 
 for (const [label, origin, expected] of CASES) {
@@ -90,4 +95,36 @@ test('Host: unknown, lookalike and missing hosts are denied', () => {
 test('Host: an empty list skips the check', () => {
   assert.equal(isAllowedHost('anything.example', []), true);
   assert.equal(isAllowedHost(undefined, []), true);
+});
+
+test('Host list: nothing configured and a loopback bind allows only loopback names', () => {
+  for (const bind of ['127.0.0.1', 'localhost', '::1']) {
+    const hosts = allowedHosts(undefined, undefined, bind);
+    assert.equal(isAllowedHost('localhost:3000', hosts), true, bind);
+    assert.equal(isAllowedHost('127.0.0.1:3000', hosts), true, bind);
+    assert.equal(isAllowedHost('[::1]:3000', hosts), true, bind);
+    assert.equal(isAllowedHost('evil.example', hosts), false, bind);
+    assert.equal(isAllowedHost('localhost.evil.example', hosts), false, bind);
+  }
+});
+
+test('Host list: nothing configured and a bind beyond loopback turns the check off', () => {
+  for (const bind of ['0.0.0.0', '::', '192.168.1.5']) assert.deepEqual(allowedHosts(' , ', '  ', bind), [], bind);
+});
+
+test('Host list: a configured host or the Railway domain, plus loopback', () => {
+  for (const hosts of [allowedHosts('mcp.example.org', undefined, '0.0.0.0'), allowedHosts(undefined, 'mcp.example.org', '0.0.0.0'),
+    allowedHosts('a.example, mcp.example.org', '', '127.0.0.1')]) {
+    assert.equal(isAllowedHost('mcp.example.org:443', hosts), true);
+    assert.equal(isAllowedHost('localhost:3000', hosts), true);
+    assert.equal(isAllowedHost('evil.example', hosts), false);
+  }
+});
+
+test('bind: loopback when run locally, all interfaces on Railway, MCP_BIND_HOST over both', () => {
+  assert.equal(bindHost(undefined, undefined), '127.0.0.1');
+  assert.equal(bindHost('', '  '), '127.0.0.1');
+  assert.equal(bindHost(undefined, 'odeuropa-eokg-mcp-production.up.railway.app'), '0.0.0.0');
+  assert.equal(bindHost('0.0.0.0', undefined), '0.0.0.0');
+  assert.equal(bindHost(' ::1 ', 'odeuropa-eokg-mcp-production.up.railway.app'), '::1');
 });
