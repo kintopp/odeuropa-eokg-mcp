@@ -35,11 +35,14 @@ after(async () => {
   await stub?.close();
 });
 
+const NO_POLICY_ENV = { RAILWAY_PUBLIC_DOMAIN: '', MCP_ALLOWED_ORIGINS: '', MCP_ALLOWED_HOSTS: '', MCP_BIND_HOST: '' };
+
 // Spawns src/http.js on a free port and resolves once it prints its listening line.
 async function boot(env = {}) {
   const child = spawn(process.execPath, [HTTP_ENTRY], {
     cwd: ROOT,
-    env: { ...process.env, PORT: '0', EOKG_SPARQL_ENDPOINT: stub.url, ...env },
+    // The shell's policy settings are blanked, so `railway run npm test` tests a local run.
+    env: { ...process.env, ...NO_POLICY_ENV, PORT: '0', EOKG_SPARQL_ENDPOINT: stub.url, ...env },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   children.add(child);
